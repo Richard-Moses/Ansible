@@ -1,0 +1,58 @@
+---
+- name: Install and start Apache2 with a custom message
+  hosts: local 
+  become: yes
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+
+    - name: Install Apache2
+      apt:
+        name: apache2
+        state: present
+      notify: Restart Apache
+
+    - name: Check Apache config before starting
+      command: apache2ctl configtest
+      register: apache_config
+      ignore_errors: yes
+
+    - name: Show Apache config test result
+      debug:
+        var: apache_config.stdout
+
+    - name: Show Apache config test return code
+      debug:
+        var: apache_config.rc
+
+    - name: Show Apache service status
+      command: systemctl status apache2.service
+      register: apache_status
+      ignore_errors: yes
+
+    - name: Display Apache service status
+      debug:
+        var: apache_status.stdout_lines
+
+    - name: Ensure Apache2 is running and enabled
+      service:
+        name: apache2
+        state: started
+        enabled: yes
+      when: apache_config.rc == 0
+
+    - name: Create custom index.html
+      copy:
+        dest: /var/www/html/index.html
+        content: "<html><body><h1>Hello from Ansible I love my Prof.!</h1></body></html>"
+        owner: root
+        group: root
+        mode: '0644'
+
+  handlers:
+    - name: Restart Apache
+      service:
+        name: apache2
+        state: restarted
